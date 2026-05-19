@@ -1,0 +1,2320 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>薬剤表管理アプリ</title>
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1a6b9a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="薬剤表">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif; background: #f0f4f8; color: #333; }
+
+  /* ヘッダー */
+  .app-header {
+    background: linear-gradient(135deg, #1a6b9a 0%, #2d9cdb 100%);
+    color: white; padding: 16px 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .app-header h1 { font-size: 20px; font-weight: 700; }
+  .header-actions { display: flex; gap: 8px; }
+
+  /* ボタン共通 */
+  .btn {
+    padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer;
+    font-size: 13px; font-weight: 600; transition: all 0.15s; display: inline-flex;
+    align-items: center; gap: 6px;
+  }
+  .btn:hover { transform: translateY(-1px); box-shadow: 0 3px 8px rgba(0,0,0,0.2); }
+  .btn-primary { background: #2d9cdb; color: white; }
+  .btn-success { background: #27ae60; color: white; }
+  .btn-danger { background: #e74c3c; color: white; }
+  .btn-warning { background: #f39c12; color: white; }
+  .btn-secondary { background: #7f8c8d; color: white; }
+  .btn-outline { background: white; color: #2d9cdb; border: 2px solid #2d9cdb; }
+  .btn-white { background: rgba(255,255,255,0.9); color: #1a6b9a; }
+  .btn-sm { padding: 4px 10px; font-size: 12px; }
+
+  /* ツールバー */
+  .toolbar {
+    background: white; padding: 12px 24px;
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    border-bottom: 1px solid #e0e0e0; box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+  }
+  .search-box {
+    flex: 1; min-width: 200px; max-width: 400px;
+    padding: 8px 14px 8px 36px; border: 1px solid #ddd; border-radius: 20px;
+    font-size: 14px; background: #f8f9fa url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E") 10px center no-repeat;
+    outline: none; transition: border-color 0.2s;
+  }
+  .search-box:focus { border-color: #2d9cdb; box-shadow: 0 0 0 3px rgba(45,156,219,0.1); }
+
+  /* タブ */
+  .tab-bar {
+    background: white; padding: 0 24px;
+    display: flex; gap: 0; border-bottom: 2px solid #e0e0e0;
+    overflow-x: auto;
+  }
+  .tab-btn {
+    padding: 12px 20px; background: none; border: none; cursor: pointer;
+    font-size: 13px; font-weight: 600; color: #888; white-space: nowrap;
+    border-bottom: 3px solid transparent; margin-bottom: -2px;
+    transition: all 0.2s;
+  }
+  .tab-btn:hover { color: #2d9cdb; }
+  .tab-btn.active { color: #2d9cdb; border-bottom-color: #2d9cdb; }
+  .tab-count {
+    background: #e8f4fb; color: #2d9cdb;
+    padding: 2px 7px; border-radius: 10px; font-size: 11px; margin-left: 4px;
+  }
+  .tab-btn.active .tab-count { background: #2d9cdb; color: white; }
+
+  /* メインコンテンツ */
+  .main-content { padding: 20px 24px; }
+
+  /* カードグリッド */
+  .drug-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  /* 薬剤カード */
+  .drug-card {
+    background: white; border-radius: 10px; overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.09); border: 1px solid #e0e6ed;
+    transition: all 0.2s; cursor: pointer; position: relative;
+  }
+  .drug-card:hover { box-shadow: 0 8px 20px rgba(0,0,0,0.14); transform: translateY(-3px); }
+  .drug-card.selected { border-color: #2d9cdb; box-shadow: 0 0 0 2px #2d9cdb; }
+
+  /* 写真エリア：患者説明用に大きく */
+  .card-photo {
+    width: 100%; height: 160px;
+    background: #f5f7fa; display: flex; align-items: center; justify-content: center;
+    border-bottom: 1px solid #eee; overflow: hidden;
+  }
+  .card-photo img { max-width: 100%; max-height: 160px; object-fit: contain; padding: 4px; }
+  .card-photo .no-photo {
+    color: #ccc; font-size: 11px; text-align: center;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+  }
+  .card-photo .no-photo svg { opacity: 0.25; }
+
+  .card-body { padding: 10px 12px 12px; }
+  .card-name { font-size: 15px; font-weight: 700; color: #1a1a1a; line-height: 1.3; margin-bottom: 5px; }
+  .card-dosage { font-size: 14px; color: #2d9cdb; font-weight: 700; margin-bottom: 4px; }
+  .card-category { font-size: 11px; color: #777; line-height: 1.4; }
+  .card-note { font-size: 11px; color: #999; margin-top: 4px; font-style: italic; }
+
+  .category-badge {
+    position: absolute; top: 8px; right: 8px;
+    background: rgba(0,0,0,0.55); color: white;
+    font-size: 9px; padding: 2px 6px; border-radius: 10px;
+  }
+
+  .card-actions {
+    position: absolute; top: 6px; left: 6px;
+    display: none; gap: 4px;
+  }
+  .drug-card:hover .card-actions { display: flex; }
+
+  /* カテゴリセクションヘッダー */
+  .section-header {
+    font-size: 15px; font-weight: 700; color: #555;
+    padding: 8px 0 4px; margin-top: 16px;
+    border-bottom: 2px solid #e8ecf0;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-header:first-child { margin-top: 0; }
+
+  /* モーダル */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.5); z-index: 1000;
+    align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: white; border-radius: 12px; width: 100%; max-width: 560px;
+    max-height: 90vh; overflow-y: auto;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    animation: modalIn 0.2s ease;
+  }
+  @keyframes modalIn {
+    from { transform: scale(0.95); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .modal-header {
+    padding: 18px 20px 14px; border-bottom: 1px solid #eee;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .modal-title { font-size: 16px; font-weight: 700; }
+  .modal-close { background: none; border: none; font-size: 22px; cursor: pointer; color: #999; line-height: 1; }
+  .modal-close:hover { color: #333; }
+  .modal-body { padding: 20px; }
+  .modal-footer { padding: 14px 20px; border-top: 1px solid #eee; display: flex; gap: 8px; justify-content: flex-end; }
+
+  /* フォーム */
+  .form-group { margin-bottom: 16px; }
+  .form-label { display: block; font-size: 13px; font-weight: 600; color: #555; margin-bottom: 6px; }
+  .form-control {
+    width: 100%; padding: 9px 12px; border: 1px solid #ddd; border-radius: 6px;
+    font-size: 14px; font-family: inherit; transition: border-color 0.2s;
+    background: white;
+  }
+  .form-control:focus { outline: none; border-color: #2d9cdb; box-shadow: 0 0 0 3px rgba(45,156,219,0.1); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  select.form-control { cursor: pointer; }
+
+  /* 写真アップロード */
+  .photo-upload-area {
+    border: 2px dashed #ddd; border-radius: 8px; padding: 20px;
+    text-align: center; cursor: pointer; transition: all 0.2s;
+    background: #fafafa; position: relative; overflow: hidden;
+  }
+  .photo-upload-area:hover { border-color: #2d9cdb; background: #f0f8ff; }
+  .photo-upload-area img { max-width: 100%; max-height: 160px; object-fit: contain; border-radius: 4px; }
+  .photo-upload-placeholder { color: #aaa; font-size: 13px; }
+
+  /* 空状態 */
+  .empty-state {
+    text-align: center; padding: 60px 20px; color: #aaa;
+  }
+  .empty-state svg { opacity: 0.3; margin-bottom: 12px; }
+  .empty-state p { font-size: 15px; }
+
+  /* 件数表示 */
+  .result-count { font-size: 13px; color: #888; margin-bottom: 8px; }
+
+  /* 印刷ヘッダー / 印刷専用要素（画面では非表示） */
+  .print-header,
+  .print-cat-header,
+  .card-category-print,
+  .cat-divider,
+  .drug-section > .cat-stripe { display: none; }
+
+  /* ==================== 印刷モード ==================== */
+  @media print {
+    @page {
+      size: A4 portrait;
+      margin: 12mm 12mm 10mm;
+
+      /* 2ページ目以降の薄いヘッダ */
+      @top-left {
+        content: "薬剤確認表 — 続き";
+        font-size: 8pt;
+        color: #1B2230;
+        letter-spacing: 0.06em;
+        font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', 'Noto Sans JP', sans-serif;
+        font-weight: 500;
+        margin-top: 8mm;
+        padding-bottom: 3mm;
+        border-bottom: 0.6pt solid #D9D2C2;
+        vertical-align: bottom;
+      }
+      @top-right {
+        content: "page " counter(page) " / " counter(pages);
+        font-size: 8pt;
+        color: #8B92A0;
+        letter-spacing: 0.06em;
+        font-family: 'Helvetica', 'IBM Plex Mono', monospace;
+        margin-top: 8mm;
+        padding-bottom: 3mm;
+        border-bottom: 0.6pt solid #D9D2C2;
+        vertical-align: bottom;
+      }
+      /* 全ページ共通のフッター */
+      @bottom-left {
+        content: "薬剤確認表";
+        font-size: 7pt;
+        color: #8B92A0;
+        letter-spacing: 0.06em;
+        font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', 'Noto Sans JP', sans-serif;
+        margin-bottom: 6mm;
+        padding-top: 2mm;
+        border-top: 0.5pt solid #D9D2C2;
+        vertical-align: top;
+      }
+      @bottom-right {
+        content: "— " counter(page) " / " counter(pages) " —";
+        font-size: 7pt;
+        color: #8B92A0;
+        letter-spacing: 0.06em;
+        font-family: 'Helvetica', 'IBM Plex Mono', monospace;
+        margin-bottom: 6mm;
+        padding-top: 2mm;
+        border-top: 0.5pt solid #D9D2C2;
+        vertical-align: top;
+      }
+    }
+    /* 1ページ目はページ内 .print-header を使うので上ヘッダは非表示 */
+    @page :first {
+      @top-left { content: ""; border: none; }
+      @top-right { content: ""; border: none; }
+    }
+
+    /* 不要要素を非表示 */
+    .app-header, .toolbar, .tab-bar, .card-actions,
+    .scroll-top, .toast, .modal-overlay,
+    .empty-state button { display: none !important; }
+
+    html, body {
+      background: #fff !important;
+      color: #1B2230;
+      font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', "Noto Sans JP", sans-serif;
+      font-feature-settings: "palt";
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    * {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .main-content { padding: 0 !important; }
+
+    /* === 印刷ヘッダー（1ページ目のみ） === */
+    .print-header {
+      display: flex !important;
+      justify-content: space-between;
+      align-items: flex-end;
+      border-bottom: 1.2pt solid #1B2230;
+      padding-bottom: 4mm;
+      margin-bottom: 4mm;
+    }
+    .print-header-left {
+      display: flex;
+      align-items: baseline;
+      gap: 5mm;
+    }
+    .print-title {
+      font-size: 18pt;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      line-height: 1;
+      color: #1B2230;
+      white-space: nowrap;
+      font-family: 'Hiragino Mincho ProN', 'Yu Mincho', "Noto Serif JP", serif;
+    }
+    .print-subtitle { display: none; }
+    .print-meta-value.mono {
+      font-family: 'Helvetica', 'IBM Plex Mono', monospace !important;
+      letter-spacing: 0.01em;
+    }
+    .print-header-right {
+      display: flex;
+      gap: 8mm;
+      font-size: 8pt;
+      color: #4F5867;
+      align-items: flex-end;
+    }
+    .print-meta-block {
+      display: flex;
+      flex-direction: column;
+      gap: 1mm;
+    }
+    .print-meta-label {
+      font-size: 7pt;
+      color: #8B92A0;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      font-weight: 400;
+      font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', 'Noto Sans JP', sans-serif;
+    }
+    .print-meta-value {
+      font-size: 9.5pt;
+      color: #1B2230;
+      font-weight: 500;
+      letter-spacing: 0.005em;
+      font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', 'Noto Sans JP', sans-serif;
+    }
+
+    /* === 印刷時：カテゴリ毎に独立したセクション === */
+    #drugContainer {
+      display: block !important;
+      margin: 0 !important;
+    }
+    .drug-section {
+      display: block !important;
+      margin: 0 0 4mm 0 !important;
+      break-inside: auto;
+      page-break-inside: auto;
+    }
+    .drug-section:last-child { margin-bottom: 0 !important; }
+    .section-header { display: none !important; }
+
+    /* セクション先頭のカラーヘッダー（全幅） */
+    .print-cat-header {
+      display: flex !important;
+      align-items: center;
+      padding: 1.4mm 3mm;
+      background: var(--cell-c, #8B92A0);
+      color: #fff;
+      font-size: 8.5pt;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      break-after: avoid;
+      page-break-after: avoid;
+      break-inside: avoid;
+      page-break-inside: avoid;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    /* ヘッダー＋最初の1行をひとかたまりとして孤立を防ぐ */
+    .cat-lockup {
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
+    }
+    /* JSが付与する強制改ページ */
+    .drug-section.force-break-before {
+      break-before: page !important;
+      page-break-before: always !important;
+    }
+    /* 分割された後半のグリッドは天罫線を消す（二重線回避） */
+    .drug-grid.drug-grid-rest {
+      border-top: none !important;
+    }
+    .print-cat-header .cat-en {
+      margin-left: auto;
+      font-size: 6.5pt;
+      font-weight: 500;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      opacity: 0.78;
+      font-family: 'Helvetica', 'IBM Plex Mono', monospace;
+    }
+
+    /* セクション内グリッド：3列 */
+    .drug-grid {
+      display: grid !important;
+      grid-template-columns: repeat(3, 1fr) !important;
+      grid-auto-rows: minmax(24mm, auto) !important;
+      gap: 0 !important;
+      margin: 0 !important;
+      border-top: 0.5pt solid #D9D2C2 !important;
+      border-left: 0.5pt solid #D9D2C2 !important;
+      align-content: start;
+    }
+
+    /* === セル === */
+    .drug-card {
+      display: flex !important;
+      flex-direction: row !important;
+      align-items: center !important;
+      gap: 2.4mm !important;
+      padding: 2.6mm 2.8mm 2.6mm 3mm !important;
+      border: none !important;
+      border-right: 0.5pt solid #D9D2C2 !important;
+      border-bottom: 0.5pt solid #D9D2C2 !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      background: #fff !important;
+      min-height: 24mm !important;
+      position: relative !important;
+      min-width: 0 !important;
+      overflow: hidden !important;
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
+      transform: none !important;
+    }
+    .drug-card:hover { transform: none !important; box-shadow: none !important; }
+
+    /* 左端のカテゴリ色帯（1.5mm） */
+    .drug-card::before {
+      content: "";
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 1.5mm;
+      background: var(--cell-c, transparent);
+      opacity: 0.85;
+    }
+
+    /* セル内のカテゴリ区切り帯は印刷では非表示（セクションヘッダーに統一） */
+    .drug-card.boundary { padding-top: 2.6mm !important; }
+    .drug-card.boundary::before { top: 0; }
+    .cat-divider { display: none !important; }
+
+    /* === パック（薬画像エリア）：セル内最大化 32mm × 18mm === */
+    .card-photo {
+      flex: 0 0 32mm !important;
+      width: 32mm !important;
+      height: 18mm !important;
+      min-height: 0 !important;
+      border-radius: 1.4mm !important;
+      background: #fafafa !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      position: relative !important;
+      overflow: hidden !important;
+      border: none !important;
+      box-shadow: inset 0 0 0 0.3pt rgba(0,0,0,0.06) !important;
+    }
+    .card-photo img {
+      width: 100% !important;
+      height: 100% !important;
+      max-width: 100% !important;
+      max-height: 100% !important;
+      object-fit: contain !important;
+      padding: 0 !important;
+      display: block !important;
+    }
+    .card-photo .no-photo { gap: 1px !important; flex-direction: column; }
+    .card-photo .no-photo svg { width: 12px; height: 12px; opacity: 0.18; }
+    .card-photo .no-photo span { font-size: 5pt; color: #8B92A0; }
+
+    /* 用量バッジ（右下） */
+    .card-photo[data-code]:not([data-code=""])::after {
+      content: attr(data-code);
+      position: absolute;
+      right: 1.2mm;
+      bottom: 1mm;
+      font-size: 5pt;
+      color: rgba(0,0,0,0.55);
+      background: rgba(255,255,255,0.5);
+      padding: 0.2mm 0.8mm;
+      border-radius: 0.6mm;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      font-family: 'Helvetica', sans-serif;
+    }
+
+    /* === 右側テキストエリア === */
+    .card-body {
+      flex: 1 !important;
+      display: flex !important;
+      flex-direction: column !important;
+      justify-content: center !important;
+      gap: 0.5mm !important;
+      padding: 0 !important;
+      min-width: 0 !important;
+      overflow: hidden !important;
+      background: transparent !important;
+    }
+    .card-name {
+      font-size: 9.5pt !important;
+      font-weight: 600 !important;
+      letter-spacing: 0.005em;
+      line-height: 1.2 !important;
+      margin: 0 !important;
+      color: #1B2230 !important;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      word-break: break-word !important;
+    }
+    .card-dosage {
+      font-size: 10.5pt !important;
+      font-weight: 500 !important;
+      letter-spacing: 0.01em;
+      font-family: 'Helvetica', 'IBM Plex Mono', monospace !important;
+      color: #1B2230 !important;
+      margin: 0 !important;
+    }
+    .card-category-print {
+      display: block !important;
+      font-size: 7pt !important;
+      color: #8B92A0 !important;
+      letter-spacing: 0.02em;
+      margin-top: 0.4mm !important;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    /* 画面用の effect / note は印刷では非表示 */
+    .card-category, .card-note { display: none !important; }
+  }
+
+  /* スクロールトップ */
+  .scroll-top {
+    position: fixed; bottom: 24px; right: 24px;
+    background: #2d9cdb; color: white; border: none; border-radius: 50%;
+    width: 44px; height: 44px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    display: none; align-items: center; justify-content: center;
+    transition: all 0.2s; z-index: 50;
+  }
+  .scroll-top:hover { background: #1a6b9a; transform: scale(1.1); }
+  .scroll-top.show { display: flex; }
+
+  /* 通知 */
+  .toast {
+    position: fixed; bottom: 80px; right: 24px; z-index: 2000;
+    background: #333; color: white; padding: 10px 18px; border-radius: 8px;
+    font-size: 13px; box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    animation: toastIn 0.3s ease; display: none;
+  }
+  .toast.show { display: block; }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+  .view-toggle { display: flex; background: #f0f4f8; border-radius: 6px; padding: 2px; }
+  .view-toggle button {
+    background: none; border: none; padding: 5px 10px; border-radius: 4px;
+    cursor: pointer; color: #888; transition: all 0.15s;
+  }
+  .view-toggle button.active { background: white; color: #2d9cdb; box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+
+  /* カテゴリ並び替えモーダル */
+  .reorder-list { display: flex; flex-direction: column; gap: 6px; max-height: 60vh; overflow-y: auto; padding: 2px; }
+  .reorder-group-label {
+    font-size: 12px; font-weight: 700; color: #1a6b9a;
+    padding: 8px 4px 4px; letter-spacing: 0.04em;
+    border-bottom: 1px solid #e8ecf0; margin-bottom: 2px;
+  }
+  .reorder-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; background: #f8fafc; border: 1px solid #e0e6ed;
+    border-radius: 8px; cursor: grab; user-select: none;
+    transition: background 0.15s, box-shadow 0.15s, transform 0.1s;
+  }
+  .reorder-item:hover { background: #f0f6fb; }
+  .reorder-item:active { cursor: grabbing; }
+  .reorder-item.dragging { opacity: 0.4; }
+  .reorder-item.drag-over { box-shadow: 0 -2px 0 #2d9cdb inset; }
+  /* 子要素のポインタイベントを無効化して、ドラッグが必ず親(.reorder-item)で発火するようにする */
+  .reorder-item > * { pointer-events: none; }
+  /* カラーピッカーとリセットボタンだけはクリック可能にする */
+  .reorder-item > .reorder-color-picker,
+  .reorder-item > .reorder-color-reset { pointer-events: auto; }
+  .reorder-handle {
+    color: #aab; font-size: 18px; line-height: 1;
+    cursor: grab; padding: 0 4px;
+  }
+  .reorder-color {
+    width: 6px; height: 22px; border-radius: 3px; flex-shrink: 0;
+  }
+  /* カラーピッカー：見た目を色見本のスウォッチに寄せる */
+  .reorder-color-picker {
+    width: 26px; height: 22px;
+    border: 1px solid #cbd5e0; border-radius: 5px;
+    padding: 0; background: transparent;
+    cursor: pointer; flex-shrink: 0;
+    -webkit-appearance: none; appearance: none;
+    overflow: hidden;
+  }
+  .reorder-color-picker::-webkit-color-swatch-wrapper { padding: 0; }
+  .reorder-color-picker::-webkit-color-swatch { border: none; border-radius: 4px; }
+  .reorder-color-picker::-moz-color-swatch { border: none; border-radius: 4px; }
+  .reorder-color-picker[data-custom="1"] { box-shadow: 0 0 0 1.5px #2d9cdb inset; }
+  .reorder-color-reset {
+    flex-shrink: 0; width: 22px; height: 22px;
+    border: 1px solid #e0e6ed; background: #fff; border-radius: 50%;
+    font-size: 11px; line-height: 1; color: #888;
+    cursor: pointer; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: all 0.12s;
+  }
+  .reorder-color-reset:hover { background: #fff5f5; border-color: #f0a4a4; color: #c0392b; }
+  .reorder-color-reset[disabled] { opacity: 0; visibility: hidden; cursor: default; }
+  .reorder-icon { font-size: 16px; }
+  .reorder-name { flex: 1; font-size: 14px; font-weight: 600; color: #1a1a1a; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .reorder-count { font-size: 11px; color: #888; background: white; padding: 2px 8px; border-radius: 10px; border: 1px solid #e0e6ed; }
+  .reorder-empty { text-align: center; color: #aaa; padding: 20px; font-size: 13px; }
+
+  /* ===== 並び替えモーダル：左右2カラム ===== */
+  .reorder-modal-body { display: flex; gap: 18px; align-items: flex-start; }
+  .reorder-left { flex: 0 0 360px; min-width: 0; display: flex; flex-direction: column; }
+  .reorder-right { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .reorder-preview-label {
+    font-size: 12px; color: #666; margin-bottom: 8px;
+    display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+  }
+  .reorder-preview-hint { font-size: 10px; color: #94a3b8; font-style: italic; }
+  .reorder-preview-wrap {
+    background: #eef1f5; border-radius: 8px; padding: 16px;
+    overflow-y: auto; max-height: 60vh;
+    display: flex; justify-content: center;
+  }
+  /* A4 縦のミニチュア：210mm × 297mm = 比率 1 : 1.4143 */
+  .reorder-preview-page {
+    background: #fff; width: 280px; min-height: 396px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+    padding: 14px 14px 18px; box-sizing: border-box;
+    position: relative; flex-shrink: 0;
+    font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', 'Noto Sans JP', sans-serif;
+  }
+  .reorder-preview-empty {
+    color: #aaa; font-size: 11px; text-align: center;
+    padding: 24px 8px; line-height: 1.6;
+  }
+  /* プレビュー内：印刷ヘッダー風 */
+  .rp-print-header {
+    border-bottom: 1px solid #1B2230;
+    padding-bottom: 5px; margin-bottom: 7px;
+    display: flex; justify-content: space-between; align-items: baseline; gap: 6px;
+  }
+  .rp-title {
+    font-size: 9pt; font-weight: 600; color: #1B2230; letter-spacing: 0.03em;
+    font-family: 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+  }
+  .rp-meta { font-size: 5pt; color: #8B92A0; letter-spacing: 0.04em; }
+  /* セクション */
+  .rp-section { margin-bottom: 4px; }
+  .rp-cat-header {
+    background: var(--c, #8B92A0); color: #fff;
+    padding: 1.5px 5px; font-size: 5.5pt; font-weight: 600;
+    display: flex; align-items: center; letter-spacing: 0.05em;
+    line-height: 1.35;
+  }
+  .rp-cat-header .rp-cat-count {
+    margin-left: auto; font-size: 4.8pt; opacity: 0.82;
+    font-family: 'Helvetica', sans-serif;
+  }
+  .rp-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    border-top: 0.5px solid #d9d2c2; border-left: 0.5px solid #d9d2c2;
+  }
+  .rp-card {
+    border-right: 0.5px solid #d9d2c2; border-bottom: 0.5px solid #d9d2c2;
+    height: 20px; position: relative;
+    padding: 1px 3px 1px 5px; overflow: hidden;
+    display: flex; align-items: center;
+    background: #fff;
+  }
+  .rp-card::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0;
+    width: 2px; background: var(--c, transparent); opacity: 0.85;
+  }
+  .rp-card-dot {
+    width: 5px; height: 5px; border-radius: 50%;
+    background: #cbd5e0; flex-shrink: 0;
+  }
+  /* ページ分割ライン */
+  .rp-page-break {
+    border-top: 1px dashed #94a3b8; margin: 8px 0 6px;
+    position: relative; height: 0;
+  }
+  .rp-page-break span {
+    position: absolute; top: -7px; left: 50%; transform: translateX(-50%);
+    background: #fff; padding: 0 6px;
+    font-size: 5.5pt; color: #94a3b8; letter-spacing: 0.06em;
+  }
+  /* 狭い画面では縦積み */
+  @media (max-width: 880px) {
+    .reorder-modal-body { flex-direction: column; }
+    .reorder-left, .reorder-right { flex: 1 1 auto; width: 100%; }
+    .reorder-preview-wrap { max-height: 40vh; }
+  }
+
+  /* テーブルビュー */
+  .drug-table { width: 100%; border-collapse: collapse; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 6px rgba(0,0,0,0.08); margin-top: 16px; }
+  .drug-table th { background: #1a6b9a; color: white; padding: 10px 12px; font-size: 12px; text-align: left; white-space: nowrap; }
+  .drug-table td { padding: 9px 12px; font-size: 13px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
+  .drug-table tr:hover td { background: #f8f9fa; }
+  .drug-table .thumb { width: 44px; height: 44px; object-fit: contain; border-radius: 4px; background: #f5f7fa; display: flex; align-items: center; justify-content: center; }
+  .drug-table .thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+</style>
+</head>
+<body>
+
+<!-- ヘッダー -->
+<div class="app-header">
+  <h1>💊 薬剤表管理</h1>
+  <div class="header-actions">
+    <button class="btn btn-white" onclick="addDrug()">＋ 薬剤追加</button>
+    <button class="btn btn-white" onclick="openBatchUpload()">📷 まとめて画像追加</button>
+    <button class="btn btn-white" onclick="exportJSON()">📤 エクスポート</button>
+    <button class="btn btn-white" onclick="document.getElementById('importFile').click()">📥 インポート</button>
+    <input type="file" id="importFile" accept=".json" style="display:none" onchange="importJSON(event)">
+    <button class="btn btn-white" onclick="openCategoryReorder()">🔃 並び替え</button>
+    <button class="btn btn-white" onclick="openPrintSettings()">🖨️ 印刷</button>
+  </div>
+</div>
+
+<!-- タブバー -->
+<div class="tab-bar" id="tabBar">
+  <button class="tab-btn active" onclick="switchTab('all')" id="tab-all">
+    すべて <span class="tab-count" id="count-all">0</span>
+  </button>
+  <button class="tab-btn" onclick="switchTab('内服薬')" id="tab-内服薬">
+    💊 内服薬 <span class="tab-count" id="count-内服薬">0</span>
+  </button>
+  <button class="tab-btn" onclick="switchTab('外用薬')" id="tab-外用薬">
+    🧴 外用薬 <span class="tab-count" id="count-外用薬">0</span>
+  </button>
+</div>
+
+<!-- ツールバー -->
+<div class="toolbar">
+  <input type="text" class="search-box" placeholder="薬剤名・薬効分類で検索..." id="searchBox" oninput="filterDrugs()">
+  <select class="form-control" style="width:auto; min-width:120px" id="typeFilter" onchange="filterDrugs()">
+    <option value="">すべての区分</option>
+    <option value="内服薬">💊 内服薬</option>
+    <option value="外用薬">🧴 外用薬</option>
+  </select>
+  <select class="form-control" style="width:auto; min-width:130px" id="categoryFilter" onchange="filterDrugs()">
+    <option value="">すべてのカテゴリ</option>
+  </select>
+  <div class="view-toggle">
+    <button id="viewCard" class="active" onclick="setView('card')" title="カード表示">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+    </button>
+    <button id="viewTable" onclick="setView('table')" title="テーブル表示">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+    </button>
+  </div>
+  <span class="result-count" id="resultCount"></span>
+</div>
+
+<!-- 印刷専用ヘッダー（画面では非表示） -->
+<header class="print-header" id="printHeader">
+  <div class="print-header-left">
+    <h1 class="print-title">薬剤確認表</h1>
+  </div>
+  <div class="print-header-right">
+    <div class="print-meta-block">
+      <span class="print-meta-label">医療機関</span>
+      <span class="print-meta-value" id="printClinic">○○クリニック 内科</span>
+    </div>
+    <div class="print-meta-block">
+      <span class="print-meta-label">処方医</span>
+      <span class="print-meta-value" id="printDoctor">佐藤 健 医師</span>
+    </div>
+    <div class="print-meta-block">
+      <span class="print-meta-label">発行日</span>
+      <span class="print-meta-value mono" id="printDate">2026 / 05 / 13</span>
+    </div>
+  </div>
+</header>
+
+<!-- メインコンテンツ -->
+<div class="main-content">
+  <div id="drugContainer"></div>
+</div>
+
+<!-- 薬剤編集モーダル -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="modalTitle">薬剤を追加</span>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="editId">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">薬剤名 *</label>
+          <input type="text" class="form-control" id="editName" placeholder="例：タリージェ">
+        </div>
+        <div class="form-group">
+          <label class="form-label">用量・規格</label>
+          <input type="text" class="form-control" id="editDosage" placeholder="例：25mg">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">剤形・区分</label>
+          <select class="form-control" id="editType">
+            <option value="内服薬">内服薬（錠・カプセル）</option>
+            <option value="外用薬">外用薬（クリーム・ゲル等）</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">カテゴリ</label>
+          <input type="text" class="form-control" id="editCategory" placeholder="例：中枢神経系用薬" list="categoryList">
+          <datalist id="categoryList"></datalist>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">薬効・成分</label>
+        <input type="text" class="form-control" id="editEffect" placeholder="例：トラマドール塩酸塩">
+      </div>
+      <div class="form-group">
+        <label class="form-label">備考・メモ</label>
+        <textarea class="form-control" id="editNote" rows="2" placeholder="処方時の注意事項など"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">写真</label>
+        <div class="photo-upload-area" id="photoArea">
+          <input type="file" id="photoInput" accept="image/*"
+            style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:2"
+            onchange="loadPhoto(event)">
+          <div id="photoPreview" class="photo-upload-placeholder" style="pointer-events:none">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#ccc" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+            <p>クリックして写真をアップロード</p>
+            <p style="font-size:11px; color:#bbb">JPG・PNG・GIF対応</p>
+          </div>
+        </div>
+        <button class="btn btn-sm btn-secondary" style="margin-top:6px; display:none" onclick="clearPhoto()" id="clearPhotoBtn">写真を削除</button>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal()">キャンセル</button>
+      <button class="btn btn-danger" id="deleteBtn" onclick="deleteDrug()" style="display:none">削除</button>
+      <button class="btn btn-success" onclick="saveDrug()">💾 保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 削除確認モーダル -->
+<div class="modal-overlay" id="confirmModal">
+  <div class="modal" style="max-width:400px">
+    <div class="modal-header">
+      <span class="modal-title">削除の確認</span>
+      <button class="modal-close" onclick="closeConfirm()">×</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:14px; color:#555" id="confirmMessage">この薬剤を削除しますか？</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeConfirm()">キャンセル</button>
+      <button class="btn btn-danger" id="confirmDeleteBtn">削除する</button>
+    </div>
+  </div>
+</div>
+
+<!-- まとめてアップロードモーダル -->
+<div class="modal-overlay" id="batchModal">
+  <div class="modal" style="max-width:700px">
+    <div class="modal-header">
+      <span class="modal-title">📷 まとめて画像追加</span>
+      <button class="modal-close" onclick="closeBatchModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <!-- ドロップゾーン -->
+      <div id="batchDropZone" style="border:2px dashed #ddd;border-radius:8px;padding:32px;text-align:center;cursor:pointer;background:#fafafa;transition:all 0.2s;position:relative;margin-bottom:16px"
+           ondragover="event.preventDefault();this.style.borderColor='#2d9cdb';this.style.background='#f0f8ff'"
+           ondragleave="this.style.borderColor='#ddd';this.style.background='#fafafa'"
+           ondrop="event.preventDefault();this.style.borderColor='#ddd';this.style.background='#fafafa';handleBatchFiles(event.dataTransfer.files)">
+        <input type="file" id="batchFileInput" accept="image/*" multiple
+               style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"
+               onchange="handleBatchFiles(this.files)">
+        <div style="pointer-events:none">
+          <div style="font-size:36px;margin-bottom:8px">🖼️</div>
+          <div style="font-size:14px;color:#555;font-weight:600">クリックまたはドラッグ＆ドロップで画像を選択</div>
+          <div style="font-size:12px;color:#aaa;margin-top:4px">複数ファイルを一度に選択できます</div>
+        </div>
+      </div>
+      <!-- 割り当てリスト -->
+      <div id="batchList" style="display:none">
+        <div style="font-size:13px;color:#555;margin-bottom:10px;font-weight:600">
+          各画像を割り当てる薬剤を選択してください
+          <span style="font-weight:400;color:#888">（ファイル名から自動推定）</span>
+        </div>
+        <div id="batchItems" style="display:flex;flex-direction:column;gap:10px;max-height:55vh;overflow-y:auto;padding-right:4px"></div>
+      </div>
+    </div>
+    <div class="modal-footer" id="batchFooter" style="display:none">
+      <span id="batchCount" style="font-size:13px;color:#888;margin-right:auto"></span>
+      <button class="btn btn-secondary" onclick="closeBatchModal()">キャンセル</button>
+      <button class="btn btn-primary" onclick="saveBatchPhotos()">💾 一括保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 印刷設定モーダル -->
+<div class="modal-overlay" id="printSettingsModal">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-header">
+      <span class="modal-title">🖨️ 印刷ヘッダー設定</span>
+      <button class="modal-close" onclick="closePrintSettings()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">医療機関名</label>
+        <input type="text" class="form-control" id="settingClinic" placeholder="例：○○クリニック 内科">
+      </div>
+      <div class="form-group">
+        <label class="form-label">処方医名</label>
+        <input type="text" class="form-control" id="settingDoctor" placeholder="例：佐藤 健 医師">
+      </div>
+      <p style="font-size:12px;color:#888;margin-top:4px">発行日は自動で本日の日付になります。</p>
+      <div style="font-size:11px;color:#888;margin-top:10px;padding:8px 10px;background:#f5f7fa;border-radius:6px;line-height:1.6">
+        💡 <b>印刷ダイアログの推奨設定</b><br>
+        ・用紙サイズ：A4<br>
+        ・余白：<b>なし</b>（または「最小」）<br>
+        ・<b>「背景のグラフィック」をオン</b>にしてください<br>
+        （色帯・カテゴリ見出しを印刷するため）
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closePrintSettings()">キャンセル</button>
+      <button class="btn btn-success" onclick="savePrintSettings()">💾 保存して印刷</button>
+    </div>
+  </div>
+</div>
+
+<!-- カテゴリ並び替えモーダル -->
+<div class="modal-overlay" id="reorderModal">
+  <div class="modal" style="max-width:980px">
+    <div class="modal-header">
+      <span class="modal-title">🔃 カテゴリ並び替え＆配色</span>
+      <button class="modal-close" onclick="closeCategoryReorder()">×</button>
+    </div>
+    <div class="modal-body reorder-modal-body">
+      <div class="reorder-left">
+        <p style="font-size:12px;color:#666;margin-bottom:10px;line-height:1.5">
+          ドラッグで順序を変更できます。色見本をクリックすると帯色を変更できます（↺ で自動色に戻す）。
+        </p>
+        <div class="reorder-list" id="reorderList"></div>
+      </div>
+      <div class="reorder-right">
+        <div class="reorder-preview-label">
+          <span>プレビュー（A4縦・縮小）</span>
+          <span class="reorder-preview-hint">並び順と色の変更が即時反映されます</span>
+        </div>
+        <div class="reorder-preview-wrap">
+          <div class="reorder-preview-page" id="reorderPreview"></div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="resetCategoryOrder()" style="margin-right:auto">デフォルトに戻す</button>
+      <button class="btn btn-secondary" onclick="closeCategoryReorder()">キャンセル</button>
+      <button class="btn btn-success" onclick="saveCategoryOrder()">💾 保存して反映</button>
+    </div>
+  </div>
+</div>
+
+<!-- スクロールトップ -->
+<button class="scroll-top" id="scrollTop" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+
+<!-- トースト通知 -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ==================== データ ====================
+const DEFAULT_DRUGS = [
+  // ---- 内服薬: 中枢神経系用薬 ----
+  { id:1, name:'タリージェ', dosage:'2.5mg', type:'内服薬', category:'中枢神経系用薬', effect:'', note:'', photo:'' },
+  { id:2, name:'タリージェ', dosage:'5mg', type:'内服薬', category:'中枢神経系用薬', effect:'', note:'', photo:'' },
+  { id:3, name:'タリージェ', dosage:'10mg', type:'内服薬', category:'中枢神経系用薬', effect:'', note:'', photo:'' },
+  { id:4, name:'タリージェ', dosage:'15mg', type:'内服薬', category:'中枢神経系用薬', effect:'', note:'', photo:'' },
+  { id:5, name:'リリカ OD錠', dosage:'25mg', type:'内服薬', category:'中枢神経系用薬', effect:'', note:'', photo:'' },
+  { id:6, name:'リリカ OD錠', dosage:'75mg', type:'内服薬', category:'中枢神経系用薬', effect:'', note:'', photo:'' },
+  { id:7, name:'リリカ OD錠', dosage:'150mg', type:'内服薬', category:'中枢神経系用薬', effect:'', note:'', photo:'' },
+  { id:8, name:'リリカ カプセル', dosage:'25mg', type:'内服薬', category:'中枢神経系用薬', effect:'', note:'', photo:'' },
+  { id:9, name:'リリカ カプセル', dosage:'75mg', type:'内服薬', category:'中枢神経系用薬', effect:'', note:'', photo:'' },
+  { id:10, name:'リリカ カプセル', dosage:'150mg', type:'内服薬', category:'中枢神経系用薬', effect:'', note:'', photo:'' },
+  // ---- 内服薬: 抗てんかん剤 ----
+  { id:11, name:'ガバペン', dosage:'200mg', type:'内服薬', category:'抗てんかん剤', effect:'', note:'', photo:'' },
+  { id:12, name:'ガバペン', dosage:'300mg', type:'内服薬', category:'抗てんかん剤', effect:'', note:'', photo:'' },
+  { id:13, name:'ガバペン', dosage:'400mg', type:'内服薬', category:'抗てんかん剤', effect:'', note:'', photo:'' },
+  { id:14, name:'テグレトール', dosage:'100mg', type:'内服薬', category:'抗てんかん剤', effect:'', note:'', photo:'' },
+  { id:15, name:'テグレトール', dosage:'200mg', type:'内服薬', category:'抗てんかん剤', effect:'', note:'', photo:'' },
+  { id:16, name:'カルバマゼピン', dosage:'100mg', type:'内服薬', category:'抗てんかん剤', effect:'', note:'', photo:'' },
+  { id:17, name:'カルバマゼピン', dosage:'200mg', type:'内服薬', category:'抗てんかん剤', effect:'', note:'', photo:'' },
+  // ---- 内服薬: 解熱鎮痛消炎剤 ----
+  { id:18, name:'トラムセット配合錠', dosage:'', type:'内服薬', category:'解熱鎮痛消炎剤', effect:'トラマドール塩酸塩/アセトアミノフェン', note:'', photo:'' },
+  { id:19, name:'ワントラム錠', dosage:'', type:'内服薬', category:'解熱鎮痛消炎剤', effect:'トラマドール塩酸塩徐放錠', note:'', photo:'' },
+  { id:20, name:'トラマール OD錠', dosage:'25mg', type:'内服薬', category:'解熱鎮痛消炎剤', effect:'トラマドール塩酸塩 口腔内崩壊錠', note:'', photo:'' },
+  { id:21, name:'トラマール OD錠', dosage:'50mg', type:'内服薬', category:'解熱鎮痛消炎剤', effect:'解熱鎮痛消炎薬', note:'', photo:'' },
+  { id:22, name:'ツートラム錠', dosage:'25mg', type:'内服薬', category:'解熱鎮痛消炎剤', effect:'徐放性持続性製剤', note:'', photo:'' },
+  { id:23, name:'ツートラム錠', dosage:'50mg', type:'内服薬', category:'解熱鎮痛消炎剤', effect:'徐放性持続性製剤', note:'', photo:'' },
+  { id:24, name:'ツートラム錠', dosage:'100mg', type:'内服薬', category:'解熱鎮痛消炎剤', effect:'徐放性持続性製剤', note:'', photo:'' },
+  { id:25, name:'ツートラム錠', dosage:'150mg', type:'内服薬', category:'解熱鎮痛消炎剤', effect:'徐放性持続性製剤', note:'', photo:'' },
+  { id:26, name:'ロキソニン', dosage:'60mg', type:'内服薬', category:'解熱鎮痛消炎剤', effect:'ロキソプロフェン', note:'', photo:'' },
+  { id:27, name:'ボルタレン SR', dosage:'37.5mg', type:'内服薬', category:'解熱鎮痛消炎剤', effect:'フェニル酢酸系', note:'', photo:'' },
+  { id:28, name:'ジクロフェナク Na錠', dosage:'25mg', type:'内服薬', category:'解熱鎮痛消炎剤', effect:'フェニル酢酸系', note:'', photo:'' },
+  { id:29, name:'セレコックス', dosage:'100mg', type:'内服薬', category:'解熱鎮痛消炎剤', effect:'セレコキシブ錠', note:'', photo:'' },
+  { id:30, name:'インフリー S', dosage:'200mg', type:'内服薬', category:'解熱鎮痛消炎剤', effect:'インドメタシン製剤', note:'', photo:'' },
+  { id:31, name:'ロルカム錠', dosage:'2mg', type:'内服薬', category:'解熱鎮痛消炎剤', effect:'ロルノキシカム錠', note:'', photo:'' },
+  { id:32, name:'ロルカム錠', dosage:'4mg', type:'内服薬', category:'解熱鎮痛消炎剤', effect:'ロルノキシカム錠', note:'', photo:'' },
+  { id:33, name:'カロナール', dosage:'200mg', type:'内服薬', category:'解熱鎮痛消炎剤', effect:'アセトアミノフェン', note:'', photo:'' },
+  { id:34, name:'カロナール', dosage:'300mg', type:'内服薬', category:'解熱鎮痛消炎剤', effect:'アセトアミノフェン', note:'', photo:'' },
+  { id:35, name:'カロナール', dosage:'500mg', type:'内服薬', category:'解熱鎮痛消炎剤', effect:'アセトアミノフェン', note:'', photo:'' },
+  { id:36, name:'ハイペン錠', dosage:'100mg', type:'内服薬', category:'解熱鎮痛消炎剤', effect:'エトドラク錠', note:'', photo:'' },
+  { id:37, name:'ハイペン錠', dosage:'200mg', type:'内服薬', category:'解熱鎮痛消炎剤', effect:'エトドラク錠', note:'', photo:'' },
+  { id:38, name:'ペオン錠 80', dosage:'80mg', type:'内服薬', category:'解熱鎮痛消炎剤', effect:'ザルトプロフェン', note:'', photo:'' },
+  { id:39, name:'ソレトン錠 80', dosage:'80mg', type:'内服薬', category:'解熱鎮痛消炎剤', effect:'ザルトプロフェン', note:'', photo:'' },
+  { id:40, name:'ノイロトロビン錠', dosage:'4単位', type:'内服薬', category:'解熱鎮痛消炎剤', effect:'', note:'', photo:'' },
+  // ---- 内服薬: 精神神経用剤 ----
+  { id:41, name:'デパス', dosage:'0.25mg', type:'内服薬', category:'精神神経用剤', effect:'エチゾラム', note:'', photo:'' },
+  { id:42, name:'デパス', dosage:'0.5mg', type:'内服薬', category:'精神神経用剤', effect:'エチゾラム', note:'', photo:'' },
+  { id:43, name:'トリプタノール錠', dosage:'10mg', type:'内服薬', category:'精神神経用剤', effect:'アミトリプチリン', note:'初期用量 10mg/day', photo:'' },
+  { id:44, name:'トリプタノール錠', dosage:'25mg', type:'内服薬', category:'精神神経用剤', effect:'アミトリプチリン', note:'', photo:'' },
+  { id:45, name:'トフラニール', dosage:'10mg', type:'内服薬', category:'精神神経用剤', effect:'イミプラミン', note:'', photo:'' },
+  { id:46, name:'トフラニール', dosage:'25mg', type:'内服薬', category:'精神神経用剤', effect:'イミプラミン', note:'', photo:'' },
+  { id:47, name:'サインバルタ', dosage:'20mg', type:'内服薬', category:'精神神経用剤', effect:'デュロキセチン', note:'', photo:'' },
+  { id:48, name:'サインバルタ', dosage:'30mg', type:'内服薬', category:'精神神経用剤', effect:'デュロキセチン', note:'', photo:'' },
+  { id:49, name:'デュロキセチン', dosage:'20mg', type:'内服薬', category:'精神神経用剤', effect:'デュロキセチン', note:'', photo:'' },
+  { id:50, name:'デュロキセチン カプセル', dosage:'30mg', type:'内服薬', category:'精神神経用剤', effect:'デュロキセチン', note:'', photo:'' },
+  { id:51, name:'デュロキセチン OD', dosage:'20mg', type:'内服薬', category:'精神神経用剤', effect:'デュロキセチン', note:'', photo:'' },
+  { id:52, name:'プロチアデン', dosage:'25mg', type:'内服薬', category:'精神神経用剤', effect:'ドスレピン', note:'', photo:'' },
+  // ---- 内服薬: 消化器官用薬 ----
+  { id:53, name:'プリンペラン錠', dosage:'5mg', type:'内服薬', category:'消化器官用薬', effect:'メトクロプラミド', note:'', photo:'' },
+  { id:54, name:'サイテック', dosage:'100μg', type:'内服薬', category:'消化性潰瘍用薬', effect:'ミソプロストール', note:'', photo:'' },
+  { id:55, name:'サイテック', dosage:'200μg', type:'内服薬', category:'消化性潰瘍用薬', effect:'ミソプロストール', note:'', photo:'' },
+  { id:56, name:'セルベックス', dosage:'50mg', type:'内服薬', category:'消化性潰瘍用薬', effect:'テプレノン', note:'', photo:'' },
+  { id:57, name:'テプレノン カプセル', dosage:'50mg', type:'内服薬', category:'消化性潰瘍用薬', effect:'テプレノン「YD」', note:'', photo:'' },
+  { id:58, name:'レバミピド', dosage:'100mg', type:'内服薬', category:'消化性潰瘍用薬', effect:'ムコスタ', note:'', photo:'' },
+  { id:59, name:'マグミット', dosage:'200mg', type:'内服薬', category:'緩下剤', effect:'酸化マグネシウム', note:'', photo:'' },
+  { id:60, name:'マグミット', dosage:'250mg', type:'内服薬', category:'緩下剤', effect:'酸化マグネシウム', note:'', photo:'' },
+  { id:61, name:'マグミット', dosage:'330mg', type:'内服薬', category:'緩下剤', effect:'酸化マグネシウム', note:'', photo:'' },
+  { id:62, name:'マグミット', dosage:'500mg', type:'内服薬', category:'緩下剤', effect:'酸化マグネシウム', note:'', photo:'' },
+  { id:63, name:'スインブロイク', dosage:'', type:'内服薬', category:'緩下剤・浣腸剤', effect:'ナルデメジン', note:'下剤 浣腸剤', photo:'' },
+  // ---- 内服薬: その他 ----
+  { id:64, name:'メコパラミン', dosage:'500μg', type:'内服薬', category:'ビタミン剤', effect:'ビタミンB12', note:'', photo:'' },
+  { id:65, name:'リマプロスト アルファデクス錠', dosage:'5μg', type:'内服薬', category:'血管拡張剤', effect:'', note:'虚血性諸症状の改善', photo:'' },
+  // ---- 外用薬: 消炎鎮痛剤 ----
+  { id:66, name:'ジクロフェナク Na ゲル 1%', dosage:'25g', type:'外用薬', category:'外用消炎鎮痛剤', effect:'ジクロフェナクナトリウム', note:'「武田テバ」', photo:'' },
+  { id:67, name:'ジクロフェナク Na ゲル 1%', dosage:'25g', type:'外用薬', category:'外用消炎鎮痛剤', effect:'ジクロフェナクナトリウム', note:'「日本臓器」', photo:'' },
+  { id:68, name:'ボルタレンゲル 1%', dosage:'', type:'外用薬', category:'外用消炎鎮痛剤', effect:'ジクロフェナクナトリウムゲル', note:'', photo:'' },
+  { id:69, name:'ナパゲルン クリーム 3%', dosage:'25g', type:'外用薬', category:'外用消炎鎮痛剤', effect:'フェルビナク', note:'', photo:'' },
+  { id:70, name:'ナパゲルン ローション 3%', dosage:'', type:'外用薬', category:'外用消炎鎮痛剤', effect:'フェルビナク液', note:'', photo:'' },
+  { id:71, name:'フェルビナク スチック軟膏 3%', dosage:'', type:'外用薬', category:'外用消炎鎮痛剤', effect:'フェルビナク', note:'「三笠」（旧スミルスチック）', photo:'' },
+  { id:72, name:'フェルビナク ローション 3%', dosage:'50mL', type:'外用薬', category:'外用消炎鎮痛剤', effect:'フェルビナク', note:'「ラクール」', photo:'' },
+  // ---- 外用薬: ヘパリン類似物質 ----
+  { id:73, name:'ヘパリン類似物質 油性クリーム 0.3%', dosage:'', type:'外用薬', category:'血行促進・皮膚保湿', effect:'ヘパリン類似物質', note:'', photo:'' },
+  { id:74, name:'ヘパリン類似物質 ゲル 0.3%', dosage:'25g', type:'外用薬', category:'血行促進・皮膚保湿', effect:'ヘパリン類似物質', note:'「アメル」', photo:'' },
+  { id:75, name:'ヘパリン類似物質 ゲル 0.3%', dosage:'25g', type:'外用薬', category:'血行促進・皮膚保湿', effect:'ヘパリン類似物質', note:'「日医工」', photo:'' },
+  { id:76, name:'ヒルドイド クリーム 0.3%', dosage:'', type:'外用薬', category:'血行促進・皮膚保湿', effect:'ヘパリン類似物質', note:'', photo:'' },
+  { id:77, name:'ヒルドイド ソフト軟膏 0.3%', dosage:'25g', type:'外用薬', category:'血行促進・皮膚保湿', effect:'ヘパリン類似物質', note:'', photo:'' },
+  { id:78, name:'ヘパリン類似物質 外用スプレー 0.3%', dosage:'', type:'外用薬', category:'血行促進・皮膚保湿', effect:'ヘパリン類似物質', note:'「日医工」', photo:'' },
+  { id:79, name:'ヘパリン類似物質 外用泡状スプレー 0.3%', dosage:'', type:'外用薬', category:'血行促進・皮膚保湿', effect:'ヘパリン類似物質', note:'「日本臓器」血行促進・皮膚保湿剤', photo:'' },
+  { id:80, name:'ゼスタック クリーム', dosage:'25g', type:'外用薬', category:'血行促進・皮膚保湿', effect:'副腎エキス・ヘパリン類似物質配合', note:'', photo:'' },
+  // ---- 外用薬: 尿素製剤 ----
+  { id:81, name:'アセチロール クリーム 10%', dosage:'20g', type:'外用薬', category:'尿素製剤', effect:'尿素10%クリーム', note:'', photo:'' },
+  { id:82, name:'ウレパール クリーム 10%', dosage:'20g', type:'外用薬', category:'尿素製剤', effect:'尿素10%クリーム', note:'', photo:'' },
+  // ---- 外用薬: ステロイド ----
+  { id:83, name:'デルモゾール G クリーム', dosage:'5g', type:'外用薬', category:'ステロイド外用剤', effect:'ベタメタゾン/ゲンタマイシン', note:'リンデロンVGクリーム0.12%', photo:'' },
+  { id:84, name:'デルモゾール DP クリーム', dosage:'5g', type:'外用薬', category:'ステロイド外用剤', effect:'ベタメタゾン', note:'0.064%', photo:'' },
+  { id:85, name:'デルモゾール DP 軟膏', dosage:'5g', type:'外用薬', category:'ステロイド外用剤', effect:'ベタメタゾン', note:'0.064%', photo:'' },
+  // ---- 外用薬: 抗生物質 ----
+  { id:86, name:'ゲンタマイシン硫酸塩軟膏 0.1%', dosage:'10g', type:'外用薬', category:'抗生物質外用剤', effect:'ゲンタマイシン', note:'「イワキ」', photo:'' },
+];
+
+let drugs = [];
+let currentTab = 'all';
+let currentView = 'card';
+let editingId = null;
+let nextId = 100;
+let currentPhotoData = '';
+
+// ==================== IndexedDB (写真保存用) ====================
+let photoDB = null;
+
+function openPhotoDB() {
+  return new Promise((resolve) => {
+    const req = indexedDB.open('yakuzai_photos', 1);
+    req.onupgradeneeded = e => {
+      e.target.result.createObjectStore('photos', { keyPath: 'id' });
+    };
+    req.onsuccess = e => { photoDB = e.target.result; resolve(); };
+    req.onerror = () => { photoDB = null; resolve(); };
+  });
+}
+
+function savePhotoDB(id, data) {
+  return new Promise((resolve) => {
+    if (!photoDB) { resolve(); return; }
+    const tx = photoDB.transaction('photos', 'readwrite');
+    const store = tx.objectStore('photos');
+    if (data) store.put({ id, data });
+    else store.delete(id);
+    tx.oncomplete = resolve;
+    tx.onerror = resolve;
+  });
+}
+
+function loadAllPhotosDB() {
+  return new Promise((resolve) => {
+    if (!photoDB) { resolve({}); return; }
+    const tx = photoDB.transaction('photos', 'readonly');
+    const req = tx.objectStore('photos').getAll();
+    req.onsuccess = () => {
+      const map = {};
+      (req.result || []).forEach(p => { map[p.id] = p.data; });
+      resolve(map);
+    };
+    req.onerror = () => resolve({});
+  });
+}
+
+function deletePhotoDB(id) {
+  return new Promise((resolve) => {
+    if (!photoDB) { resolve(); return; }
+    const tx = photoDB.transaction('photos', 'readwrite');
+    tx.objectStore('photos').delete(id);
+    tx.oncomplete = resolve;
+    tx.onerror = resolve;
+  });
+}
+
+// ==================== ソート ====================
+function parseDosage(s) {
+  if (!s) return 0;
+  const m = String(s).match(/([\d.]+)/);
+  return m ? parseFloat(m[1]) : 0;
+}
+
+function sortDrugs() {
+  // カテゴリの初出順を記録（typeごと）
+  const catIdx = {};
+  let ci = 0;
+  drugs.forEach(d => {
+    const k = (d.type || '') + '\x00' + (d.category || '');
+    if (!(k in catIdx)) catIdx[k] = ci++;
+  });
+  drugs.sort((a, b) => {
+    // type順: 内服薬 → 外用薬
+    const ta = a.type === '内服薬' ? 0 : 1;
+    const tb = b.type === '内服薬' ? 0 : 1;
+    if (ta !== tb) return ta - tb;
+    // カテゴリ初出順
+    const ka = (a.type||'') + '\x00' + (a.category||'');
+    const kb = (b.type||'') + '\x00' + (b.category||'');
+    const co = (catIdx[ka]||0) - (catIdx[kb]||0);
+    if (co !== 0) return co;
+    // 薬剤名（日本語ロケール）
+    const nc = (a.name||'').localeCompare(b.name||'', 'ja');
+    if (nc !== 0) return nc;
+    // 用量（数値昇順）
+    return parseDosage(a.dosage) - parseDosage(b.dosage);
+  });
+}
+
+// ==================== 初期化 ====================
+async function init() {
+  await openPhotoDB();
+  const saved = localStorage.getItem('yakuzai_drugs');
+  if (saved) {
+    drugs = JSON.parse(saved);
+    nextId = Math.max(...drugs.map(d => d.id)) + 1;
+  } else {
+    drugs = JSON.parse(JSON.stringify(DEFAULT_DRUGS));
+    nextId = 200;
+    save();
+  }
+  // IndexedDBから写真を読み込んでマージ
+  const photoMap = await loadAllPhotosDB();
+  drugs.forEach(d => { d.photo = photoMap[d.id] || ''; });
+  sortDrugs();
+  updateTabCounts();
+  updateCategoryFilter();
+  renderDrugs();
+}
+
+function save() {
+  // 写真はIndexedDBに保存するため、localStorageには写真なしで保存
+  const slim = drugs.map(d => ({ ...d, photo: '' }));
+  try {
+    localStorage.setItem('yakuzai_drugs', JSON.stringify(slim));
+  } catch(e) {
+    showToast('⚠️ データ保存に失敗しました（容量不足）', 4000);
+  }
+}
+
+// ==================== タブ ====================
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  const btn = document.getElementById('tab-' + tab) || document.getElementById('tab-all');
+  if (btn) btn.classList.add('active');
+  filterDrugs();
+}
+
+function updateTabCounts() {
+  document.getElementById('count-all').textContent = drugs.length;
+  document.getElementById('count-内服薬').textContent = drugs.filter(d => d.type === '内服薬').length;
+  document.getElementById('count-外用薬').textContent = drugs.filter(d => d.type === '外用薬').length;
+}
+
+// ==================== フィルター & レンダリング ====================
+function filterDrugs() {
+  const q = document.getElementById('searchBox').value.toLowerCase();
+  const cat = document.getElementById('categoryFilter').value;
+  const typeSel = document.getElementById('typeFilter').value;
+
+  let filtered = drugs.filter(d => {
+    const matchTab = currentTab === 'all' || d.type === currentTab;
+    const matchType = !typeSel || d.type === typeSel;
+    const matchCat = !cat || d.category === cat;
+    const matchQ = !q ||
+      d.name.toLowerCase().includes(q) ||
+      (d.dosage||'').toLowerCase().includes(q) ||
+      (d.type||'').toLowerCase().includes(q) ||
+      (d.category||'').toLowerCase().includes(q) ||
+      (d.effect||'').toLowerCase().includes(q) ||
+      (d.note||'').toLowerCase().includes(q);
+    return matchTab && matchType && matchCat && matchQ;
+  });
+
+  document.getElementById('resultCount').textContent = `${filtered.length} 件`;
+  renderFiltered(filtered);
+}
+
+function renderDrugs() {
+  filterDrugs();
+  updateTabCounts();
+}
+
+function renderFiltered(filtered) {
+  const container = document.getElementById('drugContainer');
+  // 現在の薬剤データに基づきカテゴリ色マップを再構築（追加・削除・並び替えに追随）
+  rebuildCategoryColorMap();
+
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="empty-state">
+      <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#ccc" stroke-width="1"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <p>該当する薬剤が見つかりません</p>
+    </div>`;
+    return;
+  }
+
+  if (currentView === 'table') {
+    renderTable(filtered);
+    return;
+  }
+
+  // カードビュー（カテゴリ別グループ）
+  const groups = {};
+  filtered.forEach(d => {
+    const key = d.type + '___' + (d.category || 'その他');
+    if (!groups[key]) groups[key] = { type: d.type, category: d.category || 'その他', items: [] };
+    groups[key].items.push(d);
+  });
+
+  // 並び順：ユーザー設定 > CAT_ORDER > 五十音順
+  const userOrder = getUserCategoryOrder();
+  const userIdx = (type, cat) => {
+    const i = userOrder.indexOf(type + '\x00' + cat);
+    return i === -1 ? null : i;
+  };
+  const sortedKeys = Object.keys(groups).sort((a, b) => {
+    const ga = groups[a], gb = groups[b];
+    const ua = userIdx(ga.type, ga.category);
+    const ub = userIdx(gb.type, gb.category);
+    // ユーザー設定にあるものは type を跨いで指定順を優先
+    if (ua !== null && ub !== null) return ua - ub;
+    if (ua !== null) return -1;
+    if (ub !== null) return 1;
+    if (ga.type !== gb.type) return ga.type === '内服薬' ? -1 : 1;
+    const ai = CAT_ORDER.indexOf(ga.category);
+    const bi = CAT_ORDER.indexOf(gb.category);
+    const ao = ai === -1 ? 9999 : ai;
+    const bo = bi === -1 ? 9999 : bi;
+    if (ao !== bo) return ao - bo;
+    return ga.category.localeCompare(gb.category, 'ja');
+  });
+
+  // 印刷ヘッダーの日付更新
+  updatePrintHeader();
+
+  let html = '';
+  sortedKeys.forEach(key => {
+    const g = groups[key];
+    const isGaiyou = g.type === '外用薬';
+    const meta = getCatMeta(g.category, g.type);
+    // 各カテゴリは独立した <section> として描画。
+    // 印刷時は print-cat-header が全幅のカラーヘッダとして分類を明示する。
+    html += `<section class="drug-section" style="--cell-c:${meta.color}">
+      <div class="section-header${isGaiyou ? ' gaiyou' : ''}">
+        <span>${isGaiyou ? '🧴' : '💊'}</span>
+        <span>${escHtml(g.category)}</span>
+        <span style="font-size:12px; font-weight:400; color:rgba(255,255,255,0.7)">${g.items.length}品目</span>
+      </div>
+      <div class="print-cat-header" aria-hidden="true">
+        <span class="cat-jp">${escHtml(g.category)}</span>${meta.en ? `<span class="cat-en">${escHtml(meta.en)}</span>` : ''}
+      </div>
+      <div class="drug-grid">`;
+    g.items.forEach(d => {
+      html += renderCard(d, { color: meta.color });
+    });
+    html += `      </div>
+    </section>`;
+  });
+
+  container.innerHTML = html;
+}
+
+// カテゴリ表示順（先頭から表示。未登録カテゴリは末尾）
+const CAT_ORDER = [
+  '中枢神経系用薬',
+  '鎮痛・抗炎症剤',
+  '抗てんかん剤',
+  '精神神経用剤',
+  '消化器・潰瘍用薬',
+  'その他',
+];
+
+// カテゴリ → 英語名（任意） / 既定色 メタ情報
+const CAT_META = {
+  '中枢神経系用薬':    { color: '#6F5BA8', en: 'CNS' },
+  '鎮痛・抗炎症剤':    { color: '#C97A3A', en: 'ANALGESIC' },
+  '抗てんかん剤':      { color: '#3F7AB2', en: 'ANTI-EPILEPTIC' },
+  '精神神経用剤':      { color: '#8A4A6E', en: 'PSYCHOTROPIC' },
+  '消化器・潰瘍用薬':  { color: '#4F8A5B', en: 'GASTROINTESTINAL' },
+  'その他':            { color: '#6B7280', en: 'OTHER' },
+};
+
+// 現在のデータに基づくカテゴリ→色のマップ
+let _categoryColorMap = new Map();
+
+function circularHueDist(a, b) {
+  const d = Math.abs(a - b);
+  return Math.min(d, 360 - d);
+}
+
+// ==================== ユーザー指定カテゴリ色 ====================
+// localStorage に保存。キーは `${type}\x00${category}`、値は #rrggbb の文字列
+function getUserCategoryColors() {
+  try {
+    const raw = localStorage.getItem('userCategoryColors');
+    if (!raw) return {};
+    const obj = JSON.parse(raw);
+    return (obj && typeof obj === 'object') ? obj : {};
+  } catch(e) { return {}; }
+}
+function setUserCategoryColors(obj) {
+  localStorage.setItem('userCategoryColors', JSON.stringify(obj || {}));
+}
+function userColorKey(type, category) {
+  return (type || '') + '\x00' + (category || 'その他');
+}
+
+// CSS 色文字列を #rrggbb に正規化（<input type="color"> へ渡すため）
+function cssColorToHex(c) {
+  if (typeof c !== 'string') return '#888888';
+  c = c.trim();
+  if (c.startsWith('#')) {
+    if (c.length === 7) return c.toLowerCase();
+    if (c.length === 4) {
+      return '#' + c.slice(1).split('').map(x => x + x).join('').toLowerCase();
+    }
+  }
+  const m = c.match(/^hsl\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)%\s*,\s*(\d+(?:\.\d+)?)%\s*\)$/i);
+  if (m) {
+    let h = parseFloat(m[1]) % 360; if (h < 0) h += 360;
+    const s = parseFloat(m[2]) / 100;
+    const l = parseFloat(m[3]) / 100;
+    const k = n => (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    const toHex = x => Math.round(x * 255).toString(16).padStart(2, '0');
+    return `#${toHex(f(0))}${toHex(f(8))}${toHex(f(4))}`;
+  }
+  return '#888888';
+}
+
+// HEX → 色相 H (0-360) 抽出（自動色生成の回避リストに使う）
+function hexToHue(hex) {
+  const m = (hex || '').match(/^#([0-9a-f]{6})$/i);
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  const r = ((n >> 16) & 0xff) / 255;
+  const g = ((n >> 8) & 0xff) / 255;
+  const b = (n & 0xff) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  if (max === min) return 0;
+  const d = max - min;
+  let h;
+  if (max === r) h = ((g - b) / d) % 6;
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  h *= 60; if (h < 0) h += 360;
+  return h;
+}
+
+// データに含まれる全カテゴリに対して、互いに識別しやすい色を生成する。
+// 優先順位: ユーザー指定色 > CAT_META 既定色 > 黄金角で自動生成
+function rebuildCategoryColorMap() {
+  _categoryColorMap = new Map();
+  const userColors = getUserCategoryColors();
+  // (type, category) ペアを収集（同じ category でも type 違いは別エントリ）
+  const cats = [];
+  const seen = new Set();
+  drugs.forEach(d => {
+    const cat = d.category || 'その他';
+    const key = (d.type || '') + '\x00' + cat;
+    if (!seen.has(key)) { seen.add(key); cats.push({ type: d.type, category: cat, key }); }
+  });
+
+  // 1) ユーザー指定色を最優先で確定
+  const remaining = [];
+  const userHues = [];
+  cats.forEach(c => {
+    const u = userColors[c.key];
+    if (u && /^#[0-9a-f]{6}$/i.test(u)) {
+      _categoryColorMap.set(c.key, u);
+      const h = hexToHue(u);
+      if (h !== null) userHues.push(h);
+    } else if (CAT_META[c.category]) {
+      // 2) CAT_META 既定色
+      _categoryColorMap.set(c.key, CAT_META[c.category].color);
+    } else {
+      remaining.push(c);
+    }
+  });
+
+  // CAT_META と userColors が使用中の色相を回避リストへ
+  const reservedHues = [261, 25, 210, 325, 131].concat(userHues);
+
+  // 3) 黄金角で色相を回して自動生成
+  const phi = 137.508;
+  remaining.forEach((c, idx) => {
+    let hue = (60 + idx * phi) % 360;
+    let safety = 0;
+    while (safety < 60) {
+      const conflict =
+        reservedHues.some(r => circularHueDist(hue, r) < 18) ||
+        Array.from(_categoryColorMap.values()).some(v => {
+          const m = v.match(/^hsl\((\d+)/);
+          if (m) return circularHueDist(hue, parseInt(m[1], 10)) < 22;
+          const h = hexToHue(v);
+          return h !== null && circularHueDist(hue, h) < 22;
+        });
+      if (!conflict) break;
+      hue = (hue + 11) % 360;
+      safety++;
+    }
+    const sat = 46 + (idx % 3) * 6;
+    const light = 38 + (idx % 2) * 6;
+    _categoryColorMap.set(c.key, `hsl(${Math.round(hue)}, ${sat}%, ${light}%)`);
+  });
+}
+
+function getCatMeta(cat, type) {
+  const meta = CAT_META[cat];
+  if (!_categoryColorMap.size) rebuildCategoryColorMap();
+  const key = (type || '') + '\x00' + (cat || 'その他');
+  // (type, category) で引く → 該当なければ category だけ既定色 → 最終フォールバック
+  const color = _categoryColorMap.get(key)
+    || (meta ? meta.color : null)
+    || '#6B7280';
+  return { color, en: meta ? meta.en : '' };
+}
+
+function renderCard(d, opts) {
+  const photoHtml = d.photo
+    ? `<img src="${d.photo}" alt="${escHtml(d.name)}">`
+    : `<div class="no-photo">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ccc" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+        <span style="font-size:10px">写真なし</span>
+      </div>`;
+
+  const code = (d.dosage || '').replace(/\s+/g, '');
+  const cellColor = opts && opts.color ? opts.color : '';
+  const styleAttr = cellColor ? ` style="--cell-c:${cellColor}"` : '';
+  return `<div class="drug-card"${styleAttr} ondblclick="editDrug(${d.id})" title="ダブルクリックで編集">
+    <div class="card-actions">
+      <button class="btn btn-primary btn-sm" onclick="event.stopPropagation(); editDrug(${d.id})">編集</button>
+    </div>
+    <div class="card-photo" data-code="${escHtml(code)}">${photoHtml}</div>
+    <div class="card-body">
+      <div class="card-name">${escHtml(d.name)}</div>
+      ${d.dosage ? `<div class="card-dosage">${escHtml(d.dosage)}</div>` : ''}
+      ${d.effect ? `<div class="card-category">${escHtml(d.effect)}</div>` : ''}
+      ${d.note ? `<div class="card-note">${escHtml(d.note)}</div>` : ''}
+      ${d.effect ? `<div class="card-category-print">${escHtml(d.effect)}</div>` : ''}
+    </div>
+  </div>`;
+}
+
+// ==================== 印刷ヘッダー / 設定 ====================
+function updatePrintHeader() {
+  const settings = JSON.parse(localStorage.getItem('printSettings') || '{}');
+  const clinic = settings.clinic || '○○クリニック 内科';
+  const doctor = settings.doctor || '佐藤 健 医師';
+  document.getElementById('printClinic').textContent = clinic;
+  document.getElementById('printDoctor').textContent = doctor;
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth()+1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  document.getElementById('printDate').textContent = `${y} / ${m} / ${day}`;
+}
+
+function openPrintSettings() {
+  const settings = JSON.parse(localStorage.getItem('printSettings') || '{}');
+  document.getElementById('settingClinic').value = settings.clinic || '';
+  document.getElementById('settingDoctor').value = settings.doctor || '';
+  document.getElementById('printSettingsModal').classList.add('show');
+  setTimeout(() => document.getElementById('settingClinic').focus(), 50);
+}
+
+function closePrintSettings() {
+  document.getElementById('printSettingsModal').classList.remove('show');
+}
+
+function savePrintSettings() {
+  const clinic = document.getElementById('settingClinic').value.trim();
+  const doctor = document.getElementById('settingDoctor').value.trim();
+  localStorage.setItem('printSettings', JSON.stringify({ clinic, doctor }));
+  closePrintSettings();
+  filterDrugs();
+  setTimeout(() => window.print(), 120);
+}
+
+function renderTable(filtered) {
+  const container = document.getElementById('drugContainer');
+  let html = `<table class="drug-table">
+    <thead><tr>
+      <th>写真</th>
+      <th>薬剤名</th>
+      <th>用量</th>
+      <th>区分</th>
+      <th>カテゴリ</th>
+      <th>薬効・成分</th>
+      <th>備考</th>
+      <th>操作</th>
+    </tr></thead><tbody>`;
+  filtered.forEach(d => {
+    const thumb = d.photo
+      ? `<img src="${d.photo}" style="width:40px;height:40px;object-fit:contain">`
+      : `<div style="width:40px;height:40px;background:#f5f7fa;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#ddd;font-size:18px">${d.type==='内服薬'?'💊':'🧴'}</div>`;
+    html += `<tr>
+      <td>${thumb}</td>
+      <td><strong>${escHtml(d.name)}</strong></td>
+      <td style="color:#2d9cdb; font-weight:600">${escHtml(d.dosage||'')}</td>
+      <td><span style="background:${d.type==='内服薬'?'#e8f4fb':'#e8f8f0'};color:${d.type==='内服薬'?'#1a6b9a':'#1a7a4a'};padding:2px 8px;border-radius:10px;font-size:11px">${escHtml(d.type)}</span></td>
+      <td style="font-size:12px;color:#666">${escHtml(d.category||'')}</td>
+      <td style="font-size:12px;color:#555">${escHtml(d.effect||'')}</td>
+      <td style="font-size:11px;color:#999">${escHtml(d.note||'')}</td>
+      <td><button class="btn btn-primary btn-sm" onclick="editDrug(${d.id})">編集</button></td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  container.innerHTML = html;
+}
+
+// ==================== CRUD ====================
+function addDrug() {
+  editingId = null;
+  currentPhotoData = '';
+  document.getElementById('modalTitle').textContent = '薬剤を追加';
+  document.getElementById('editId').value = '';
+  document.getElementById('editName').value = '';
+  document.getElementById('editDosage').value = '';
+  document.getElementById('editType').value = '内服薬';
+  document.getElementById('editCategory').value = '';
+  document.getElementById('editEffect').value = '';
+  document.getElementById('editNote').value = '';
+  document.getElementById('deleteBtn').style.display = 'none';
+  resetPhotoPreview();
+  document.getElementById('editModal').classList.add('show');
+  document.getElementById('editName').focus();
+}
+
+function editDrug(id) {
+  const d = drugs.find(x => x.id === id);
+  if (!d) return;
+  editingId = id;
+  currentPhotoData = d.photo || '';
+  document.getElementById('modalTitle').textContent = '薬剤を編集';
+  document.getElementById('editId').value = id;
+  document.getElementById('editName').value = d.name;
+  document.getElementById('editDosage').value = d.dosage || '';
+  document.getElementById('editType').value = d.type;
+  document.getElementById('editCategory').value = d.category || '';
+  document.getElementById('editEffect').value = d.effect || '';
+  document.getElementById('editNote').value = d.note || '';
+  document.getElementById('deleteBtn').style.display = '';
+
+  if (d.photo) {
+    const pv = document.getElementById('photoPreview');
+    pv.style.pointerEvents = 'none';
+    pv.innerHTML = `<img src="${d.photo}" style="max-width:100%;max-height:150px;object-fit:contain;border-radius:4px">`;
+    document.getElementById('clearPhotoBtn').style.display = 'inline-flex';
+  } else {
+    resetPhotoPreview();
+  }
+  // ファイル入力リセット
+  document.getElementById('photoInput').value = '';
+
+  document.getElementById('editModal').classList.add('show');
+}
+
+async function saveDrug() {
+  const name = document.getElementById('editName').value.trim();
+  if (!name) { showToast('薬剤名を入力してください'); document.getElementById('editName').focus(); return; }
+
+  const data = {
+    name,
+    dosage: document.getElementById('editDosage').value.trim(),
+    type: document.getElementById('editType').value,
+    category: document.getElementById('editCategory').value.trim(),
+    effect: document.getElementById('editEffect').value.trim(),
+    note: document.getElementById('editNote').value.trim(),
+    photo: currentPhotoData,
+  };
+
+  let drugId;
+  if (editingId) {
+    const idx = drugs.findIndex(d => d.id === editingId);
+    if (idx >= 0) drugs[idx] = { ...drugs[idx], ...data };
+    drugId = editingId;
+    showToast('✅ 保存しました');
+  } else {
+    drugId = nextId++;
+    drugs.push({ id: drugId, ...data });
+    showToast('✅ 追加しました');
+  }
+
+  // 写真をIndexedDBに保存
+  await savePhotoDB(drugId, currentPhotoData || null);
+  sortDrugs();
+  save();
+  updateTabCounts();
+  updateCategoryFilter();
+  closeModal();
+  renderDrugs();
+}
+
+function deleteDrug() {
+  const d = drugs.find(x => x.id === editingId);
+  if (!d) return;
+  document.getElementById('confirmMessage').textContent = `「${d.name}${d.dosage?' '+d.dosage:''}」を削除しますか？`;
+  document.getElementById('confirmDeleteBtn').onclick = async () => {
+    const delId = editingId;
+    drugs = drugs.filter(x => x.id !== delId);
+    await deletePhotoDB(delId);
+    save();
+    updateTabCounts();
+    updateCategoryFilter();
+    closeModal();
+    closeConfirm();
+    renderDrugs();
+    showToast('🗑️ 削除しました');
+  };
+  document.getElementById('confirmModal').classList.add('show');
+}
+
+function closeModal() {
+  document.getElementById('editModal').classList.remove('show');
+  editingId = null;
+}
+
+function closeConfirm() {
+  document.getElementById('confirmModal').classList.remove('show');
+}
+
+// ==================== 写真 ====================
+function loadPhoto(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    currentPhotoData = e.target.result;
+    const pv = document.getElementById('photoPreview');
+    pv.style.pointerEvents = 'none';
+    pv.innerHTML = `<img src="${currentPhotoData}" style="max-width:100%;max-height:150px;object-fit:contain;border-radius:4px">`;
+    document.getElementById('clearPhotoBtn').style.display = 'inline-flex';
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearPhoto() {
+  currentPhotoData = '';
+  // ファイル入力をリセット（同じファイルを再選択できるよう）
+  const inp = document.getElementById('photoInput');
+  inp.value = '';
+  resetPhotoPreview();
+}
+
+function resetPhotoPreview() {
+  const pv = document.getElementById('photoPreview');
+  pv.style.pointerEvents = 'none';
+  pv.innerHTML = `
+    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#ccc" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+    <p>クリックして写真をアップロード</p>
+    <p style="font-size:11px; color:#bbb">JPG・PNG・GIF対応</p>`;
+  document.getElementById('clearPhotoBtn').style.display = 'none';
+}
+
+// ==================== カテゴリフィルター ====================
+function updateCategoryFilter() {
+  const sel = document.getElementById('categoryFilter');
+  const current = sel.value;
+  const cats = [...new Set(drugs.map(d => d.category).filter(Boolean))].sort((a,b) => a.localeCompare(b,'ja'));
+  sel.innerHTML = '<option value="">すべてのカテゴリ</option>';
+  cats.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c; opt.textContent = c;
+    if (c === current) opt.selected = true;
+    sel.appendChild(opt);
+  });
+
+  // datalist更新
+  const dl = document.getElementById('categoryList');
+  dl.innerHTML = '';
+  cats.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c;
+    dl.appendChild(opt);
+  });
+}
+
+// ==================== ビュー切替 ====================
+function setView(v) {
+  currentView = v;
+  document.getElementById('viewCard').classList.toggle('active', v === 'card');
+  document.getElementById('viewTable').classList.toggle('active', v === 'table');
+  filterDrugs();
+}
+
+// ==================== まとめてアップロード ====================
+let batchFiles = []; // [{file, dataUrl, assignedId}]
+
+function openBatchUpload() {
+  batchFiles = [];
+  document.getElementById('batchItems').innerHTML = '';
+  document.getElementById('batchList').style.display = 'none';
+  document.getElementById('batchFooter').style.display = 'none';
+  document.getElementById('batchFileInput').value = '';
+  document.getElementById('batchModal').classList.add('show');
+}
+
+function closeBatchModal() {
+  document.getElementById('batchModal').classList.remove('show');
+  batchFiles = [];
+}
+
+function buildDrugOptions(selectedId) {
+  const types = ['内服薬', '外用薬'];
+  let html = '<option value="">── 割り当てなし ──</option>';
+  types.forEach(type => {
+    const group = drugs.filter(d => d.type === type);
+    if (!group.length) return;
+    html += `<optgroup label="${type}">`;
+    group.forEach(d => {
+      const label = d.name + (d.dosage ? ' ' + d.dosage : '');
+      const sel = d.id === selectedId ? ' selected' : '';
+      html += `<option value="${d.id}"${sel}>${escHtml(label)}</option>`;
+    });
+    html += '</optgroup>';
+  });
+  return html;
+}
+
+function autoMatchDrug(filename) {
+  // 拡張子を除いた名前で薬剤名を検索
+  const base = filename.replace(/\.[^.]+$/, '').toLowerCase();
+  // 完全一致優先 → 部分一致
+  let best = null;
+  let bestLen = 0;
+  drugs.forEach(d => {
+    const dn = d.name.toLowerCase();
+    if (base === dn) { best = d; bestLen = dn.length + 999; return; }
+    if ((base.includes(dn) || dn.includes(base)) && dn.length > bestLen) {
+      best = d; bestLen = dn.length;
+    }
+  });
+  return best ? best.id : null;
+}
+
+function handleBatchFiles(fileList) {
+  if (!fileList || fileList.length === 0) return;
+  batchFiles = [];
+  const container = document.getElementById('batchItems');
+  container.innerHTML = '<div style="text-align:center;padding:20px;color:#888">読み込み中...</div>';
+  document.getElementById('batchList').style.display = 'block';
+  document.getElementById('batchFooter').style.display = 'none';
+
+  const promises = Array.from(fileList).map((file, idx) => {
+    return new Promise(resolve => {
+      const reader = new FileReader();
+      reader.onload = e => {
+        const dataUrl = e.target.result;
+        const matchedId = autoMatchDrug(file.name);
+        batchFiles.push({ file, dataUrl, assignedId: matchedId, idx });
+        resolve();
+      };
+      reader.readAsDataURL(file);
+    });
+  });
+
+  Promise.all(promises).then(() => {
+    // idx順に並べる
+    batchFiles.sort((a, b) => a.idx - b.idx);
+    container.innerHTML = '';
+    batchFiles.forEach((item, i) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;gap:12px;padding:10px;background:#f9f9f9;border-radius:8px;border:1px solid #eee';
+      row.innerHTML = `
+        <img src="${item.dataUrl}" style="width:64px;height:64px;object-fit:contain;border-radius:6px;background:white;border:1px solid #eee;flex-shrink:0">
+        <div style="flex:1;min-width:0">
+          <div style="font-size:12px;color:#888;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escHtml(item.file.name)}">${escHtml(item.file.name)}</div>
+          <select class="form-control" style="font-size:13px;padding:6px 8px" id="batchSel_${i}"
+                  onchange="batchFiles[${i}].assignedId = this.value ? parseInt(this.value) : null; updateBatchCount()">
+            ${buildDrugOptions(item.assignedId)}
+          </select>
+        </div>
+        ${item.assignedId ? '<div style="font-size:18px;flex-shrink:0" title="自動推定">✅</div>' : '<div style="font-size:18px;flex-shrink:0;opacity:0.3" title="未割り当て">❔</div>'}
+      `;
+      container.appendChild(row);
+    });
+    document.getElementById('batchFooter').style.display = 'flex';
+    updateBatchCount();
+  });
+}
+
+function updateBatchCount() {
+  const assigned = batchFiles.filter(f => f.assignedId).length;
+  document.getElementById('batchCount').textContent = `${batchFiles.length} 枚中 ${assigned} 枚を割り当て済み`;
+}
+
+async function saveBatchPhotos() {
+  const toSave = batchFiles.filter(f => f.assignedId);
+  if (!toSave.length) { showToast('割り当てられた画像がありません'); return; }
+
+  for (const item of toSave) {
+    await savePhotoDB(item.assignedId, item.dataUrl);
+    const d = drugs.find(x => x.id === item.assignedId);
+    if (d) d.photo = item.dataUrl;
+  }
+
+  closeBatchModal();
+  renderDrugs();
+  showToast(`✅ ${toSave.length} 枚の画像を保存しました`);
+}
+
+// ==================== エクスポート / インポート ====================
+function exportJSON() {
+  const data = JSON.stringify(drugs, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = '薬剤データ_' + new Date().toISOString().slice(0,10) + '.json';
+  a.click(); URL.revokeObjectURL(url);
+  showToast('📤 エクスポートしました');
+}
+
+function importJSON(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!Array.isArray(data)) throw new Error('不正なデータ形式');
+      drugs = data;
+      nextId = Math.max(...drugs.map(d => d.id), 100) + 1;
+      // 写真をIndexedDBに復元
+      for (const d of drugs) {
+        if (d.photo && d.photo.startsWith('data:')) {
+          await savePhotoDB(d.id, d.photo);
+        }
+      }
+      save();
+      updateTabCounts();
+      updateCategoryFilter();
+      renderDrugs();
+      showToast('📥 インポート完了：' + drugs.length + '件');
+    } catch(err) {
+      alert('インポートに失敗しました：' + err.message);
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+// ==================== ユーティリティ ====================
+function escHtml(s) {
+  return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function showToast(msg, duration=2500) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), duration);
+}
+
+// ==================== カテゴリ並び替え ====================
+// localStorage に保存される配列。要素は `${type}\x00${category}` のキー
+function getUserCategoryOrder() {
+  try {
+    const raw = localStorage.getItem('userCategoryOrder');
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr : [];
+  } catch(e) { return []; }
+}
+
+function setUserCategoryOrder(arr) {
+  localStorage.setItem('userCategoryOrder', JSON.stringify(arr));
+}
+
+// 現在のドラッグ対象を保持（DOM要素を直接参照）
+let _dragEl = null;
+
+function openCategoryReorder() {
+  // 最新のカテゴリ色マップを保証
+  rebuildCategoryColorMap();
+  // 全カテゴリ（type, category, count）を集計
+  const map = new Map();
+  drugs.forEach(d => {
+    const cat = d.category || 'その他';
+    const key = (d.type || '') + '\x00' + cat;
+    if (!map.has(key)) map.set(key, { type: d.type, category: cat, count: 0 });
+    map.get(key).count++;
+  });
+
+  // 並び順：ユーザー設定 > CAT_ORDER > type順 > 五十音順
+  const userOrder = getUserCategoryOrder();
+  const userIdx = k => { const i = userOrder.indexOf(k); return i === -1 ? null : i; };
+  const items = Array.from(map.entries()).sort(([ka, a], [kb, b]) => {
+    const ua = userIdx(ka), ub = userIdx(kb);
+    if (ua !== null && ub !== null) return ua - ub;
+    if (ua !== null) return -1;
+    if (ub !== null) return 1;
+    if (a.type !== b.type) return a.type === '内服薬' ? -1 : 1;
+    const ai = CAT_ORDER.indexOf(a.category);
+    const bi = CAT_ORDER.indexOf(b.category);
+    const ao = ai === -1 ? 9999 : ai;
+    const bo = bi === -1 ? 9999 : bi;
+    if (ao !== bo) return ao - bo;
+    return a.category.localeCompare(b.category, 'ja');
+  });
+
+  renderReorderList(items);
+  renderReorderPreview();
+  document.getElementById('reorderModal').classList.add('show');
+}
+
+function renderReorderList(items) {
+  const list = document.getElementById('reorderList');
+  if (!items.length) {
+    list.innerHTML = '<div class="reorder-empty">カテゴリがありません</div>';
+    return;
+  }
+  const userColors = getUserCategoryColors();
+  list.innerHTML = '';
+  items.forEach(([key, info]) => {
+    const meta = getCatMeta(info.category, info.type);
+    const icon = info.type === '外用薬' ? '🧴' : '💊';
+    const isCustom = !!userColors[key];
+    const hex = cssColorToHex(meta.color);
+    const row = document.createElement('div');
+    row.className = 'reorder-item';
+    row.draggable = true;
+    row.dataset.key = key;
+    row.dataset.type = info.type;
+    row.dataset.category = info.category;
+    row.dataset.count = String(info.count);
+    // 一時保存。空文字 = ユーザー指定なし（自動色を使う）
+    row.dataset.userColor = isCustom ? userColors[key] : '';
+    row.innerHTML = `
+      <span class="reorder-handle" title="ドラッグで並び替え">≡</span>
+      <input type="color" class="reorder-color-picker"
+             value="${hex}"
+             ${isCustom ? 'data-custom="1"' : ''}
+             draggable="false"
+             title="カテゴリ帯の色を変更">
+      <button type="button" class="reorder-color-reset"
+              ${isCustom ? '' : 'disabled'}
+              draggable="false"
+              title="自動色に戻す">↺</button>
+      <span class="reorder-icon">${icon}</span>
+      <span class="reorder-name">${escHtml(info.category)}</span>
+      <span class="reorder-count">${info.count}品目</span>
+    `;
+    attachReorderHandlers(row);
+    attachColorHandlers(row);
+    list.appendChild(row);
+  });
+}
+
+function attachColorHandlers(row) {
+  const picker = row.querySelector('.reorder-color-picker');
+  const reset = row.querySelector('.reorder-color-reset');
+  if (!picker || !reset) return;
+
+  // カラーピッカーやリセットボタンの操作で誤ってドラッグが開始されないように
+  ['mousedown', 'dragstart'].forEach(ev => {
+    picker.addEventListener(ev, e => e.stopPropagation());
+    reset.addEventListener(ev, e => e.stopPropagation());
+  });
+
+  picker.addEventListener('input', () => {
+    row.dataset.userColor = picker.value;
+    picker.dataset.custom = '1';
+    reset.disabled = false;
+    renderReorderPreview();
+  });
+
+  reset.addEventListener('click', () => {
+    row.dataset.userColor = '';
+    delete picker.dataset.custom;
+    reset.disabled = true;
+    // 自動色プレビュー：行 datasets 全体から計算した結果を表示
+    const colors = computePreviewColorMap();
+    const c = colors[row.dataset.key];
+    if (c) picker.value = cssColorToHex(c);
+    renderReorderPreview();
+  });
+}
+
+// ==================== 並び替えモーダル：ライブプレビュー ====================
+// 現在のリスト要素から「key, type, category, count, userColor」を読み取り、
+// プレビュー用の色マップを副作用なく計算する。
+function computePreviewColorMap() {
+  const rows = Array.from(document.querySelectorAll('#reorderList .reorder-item'));
+  const result = {};
+  const userHues = [];
+  const fromAuto = [];
+
+  // 1) ユーザー指定色 / CAT_META 既定色を確定
+  rows.forEach(r => {
+    const key = r.dataset.key;
+    const cat = r.dataset.category;
+    const u = r.dataset.userColor;
+    if (u && /^#[0-9a-f]{6}$/i.test(u)) {
+      result[key] = u;
+      const h = hexToHue(u);
+      if (h !== null) userHues.push(h);
+    } else if (CAT_META[cat]) {
+      result[key] = CAT_META[cat].color;
+    } else {
+      fromAuto.push(r);
+    }
+  });
+
+  // 2) 残りを黄金角で自動生成（rebuildCategoryColorMap と同じロジック）
+  const reservedHues = [261, 25, 210, 325, 131].concat(userHues);
+  const phi = 137.508;
+  fromAuto.forEach((r, idx) => {
+    const key = r.dataset.key;
+    let hue = (60 + idx * phi) % 360;
+    let safety = 0;
+    while (safety < 60) {
+      const conflict =
+        reservedHues.some(rh => circularHueDist(hue, rh) < 18) ||
+        Object.values(result).some(v => {
+          const m = v.match(/^hsl\((\d+)/);
+          if (m) return circularHueDist(hue, parseInt(m[1], 10)) < 22;
+          const h = hexToHue(v);
+          return h !== null && circularHueDist(hue, h) < 22;
+        });
+      if (!conflict) break;
+      hue = (hue + 11) % 360;
+      safety++;
+    }
+    const sat = 46 + (idx % 3) * 6;
+    const light = 38 + (idx % 2) * 6;
+    result[key] = `hsl(${Math.round(hue)}, ${sat}%, ${light}%)`;
+  });
+
+  return result;
+}
+
+function renderReorderPreview() {
+  const page = document.getElementById('reorderPreview');
+  if (!page) return;
+  const rows = Array.from(document.querySelectorAll('#reorderList .reorder-item'));
+  if (!rows.length) {
+    page.innerHTML = '<div class="reorder-preview-empty">カテゴリがありません</div>';
+    return;
+  }
+
+  const colors = computePreviewColorMap();
+  const settings = JSON.parse(localStorage.getItem('printSettings') || '{}');
+  const clinic = settings.clinic || '○○クリニック';
+  const now = new Date();
+  const dateStr = `${now.getFullYear()}/${String(now.getMonth()+1).padStart(2,'0')}/${String(now.getDate()).padStart(2,'0')}`;
+
+  let html = `<div class="rp-print-header">
+    <span class="rp-title">薬剤確認表</span>
+    <span class="rp-meta">${escHtml(clinic)} ・ ${dateStr}</span>
+  </div>`;
+
+  // A4縦の内寸（プレビュー px換算）でページ分割の目安を出す
+  // .reorder-preview-page: 396px min-height, padding 14/14/18 → 内寸 = 約 364px
+  // .rp-print-header: 約 20px (border + padding + margin-bottom)
+  // 残: 約 344px
+  const PAGE_BUDGET = 344;
+  // 行高さ ≒ .rp-card height(20) + border 0.5 → 21px。ヘッダー約13px。section margin-bottom 4px。
+  let usedPx = 0;
+  let pageNo = 1;
+
+  rows.forEach(row => {
+    const cat = row.dataset.category;
+    const count = parseInt(row.dataset.count || '0', 10);
+    const color = colors[row.dataset.key] || '#8B92A0';
+    const numRows = Math.ceil(count / 3);
+    const sectionPx = 13 /* cat-header */ + numRows * 21 + 4 /* margin */;
+
+    if (usedPx > 0 && usedPx + sectionPx > PAGE_BUDGET) {
+      pageNo++;
+      html += `<div class="rp-page-break"><span>page ${pageNo}</span></div>`;
+      usedPx = 0;
+    }
+    usedPx += sectionPx;
+
+    let cards = '';
+    for (let i = 0; i < count; i++) {
+      cards += `<div class="rp-card" style="--c:${color}"><span class="rp-card-dot"></span></div>`;
+    }
+    html += `<section class="rp-section" style="--c:${color}">
+      <div class="rp-cat-header">
+        <span>${escHtml(cat)}</span>
+        <span class="rp-cat-count">${count}</span>
+      </div>
+      <div class="rp-grid">${cards}</div>
+    </section>`;
+  });
+
+  page.innerHTML = html;
+}
+
+function attachReorderHandlers(row) {
+  row.addEventListener('dragstart', e => {
+    _dragEl = row;
+    row.classList.add('dragging');
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'move';
+      // Firefox は setData が無いとドラッグが開始されない
+      try { e.dataTransfer.setData('text/plain', row.dataset.key || ''); } catch(_){}
+    }
+  });
+  row.addEventListener('dragend', () => {
+    row.classList.remove('dragging');
+    document.querySelectorAll('.reorder-item.drag-over').forEach(el => el.classList.remove('drag-over'));
+    _dragEl = null;
+  });
+  row.addEventListener('dragenter', e => {
+    e.preventDefault();
+    if (_dragEl && _dragEl !== row) row.classList.add('drag-over');
+  });
+  row.addEventListener('dragover', e => {
+    // drop を許可するため preventDefault が必須
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+    if (_dragEl && _dragEl !== row) row.classList.add('drag-over');
+  });
+  row.addEventListener('dragleave', e => {
+    // 子要素間の移動で誤発火するため、本当に row から出た時だけ消す
+    if (!row.contains(e.relatedTarget)) row.classList.remove('drag-over');
+  });
+  row.addEventListener('drop', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    row.classList.remove('drag-over');
+    if (!_dragEl || _dragEl === row) return;
+    const list = document.getElementById('reorderList');
+    // ドロップ位置：上半分なら row の前、下半分なら row の後ろ
+    const rect = row.getBoundingClientRect();
+    const before = (e.clientY - rect.top) < rect.height / 2;
+    list.insertBefore(_dragEl, before ? row : row.nextSibling);
+    renderReorderPreview();
+  });
+}
+
+function saveCategoryOrder() {
+  const rows = Array.from(document.querySelectorAll('#reorderList .reorder-item'));
+  const order = rows.map(el => el.dataset.key);
+  setUserCategoryOrder(order);
+  // 色も同時に保存（dataset.userColor が空ならそのキーを削除して自動色に戻す）
+  const colors = {};
+  rows.forEach(el => {
+    const c = el.dataset.userColor;
+    if (c && /^#[0-9a-f]{6}$/i.test(c)) colors[el.dataset.key] = c.toLowerCase();
+  });
+  setUserCategoryColors(colors);
+  closeCategoryReorder();
+  renderDrugs();
+  showToast('💾 並び順と色を保存しました');
+}
+
+function resetCategoryOrder() {
+  if (!confirm('カテゴリの並び順と色をすべてデフォルトに戻しますか？')) return;
+  localStorage.removeItem('userCategoryOrder');
+  localStorage.removeItem('userCategoryColors');
+  closeCategoryReorder();
+  renderDrugs();
+  showToast('↩️ デフォルトに戻しました');
+}
+
+function closeCategoryReorder() {
+  document.getElementById('reorderModal').classList.remove('show');
+}
+
+// ==================== 印刷孤立防止：ヘッダー+1行目ロックアップ ====================
+// 印刷直前にDOMを一時的に再構成し、各セクションの「カテゴリヘッダー + 最初の1行(3枚)」を
+// .cat-lockup ラッパーに包んで break-inside: avoid を効かせる。afterprint で元に戻す。
+function lockupFirstRowForPrint() {
+  document.querySelectorAll('.drug-section').forEach(section => {
+    const header = section.querySelector('.print-cat-header');
+    const grid = section.querySelector('.drug-grid');
+    if (!header || !grid) return;
+    const cards = Array.from(grid.children).filter(el => el.classList.contains('drug-card'));
+    if (cards.length === 0) return;
+
+    const lockup = document.createElement('div');
+    lockup.className = 'cat-lockup';
+    section.insertBefore(lockup, header);
+    lockup.appendChild(header);
+
+    if (cards.length <= 3) {
+      // 小さなセクションは丸ごとロックアップ
+      lockup.appendChild(grid);
+    } else {
+      // 先頭3枚を別グリッドに切り出す
+      const firstGrid = document.createElement('div');
+      firstGrid.className = 'drug-grid drug-grid-first';
+      const styleAttr = grid.getAttribute('style');
+      if (styleAttr) firstGrid.setAttribute('style', styleAttr);
+      cards.slice(0, 3).forEach(c => firstGrid.appendChild(c));
+      lockup.appendChild(firstGrid);
+      grid.classList.add('drug-grid-rest');
+    }
+  });
+}
+
+function unlockFirstRowAfterPrint() {
+  document.querySelectorAll('.cat-lockup').forEach(lockup => {
+    const section = lockup.parentElement;
+    if (!section) { lockup.remove(); return; }
+    const header = lockup.querySelector('.print-cat-header');
+    const firstGrid = lockup.querySelector('.drug-grid-first');
+    const restGrid = section.querySelector('.drug-grid.drug-grid-rest');
+    const onlyGrid = lockup.querySelector('.drug-grid:not(.drug-grid-first)');
+
+    if (header) section.insertBefore(header, lockup);
+
+    if (firstGrid && restGrid) {
+      // 先頭の3枚を元のグリッド先頭へ戻す
+      const cards = Array.from(firstGrid.children);
+      cards.reverse().forEach(c => restGrid.insertBefore(c, restGrid.firstChild));
+      restGrid.classList.remove('drug-grid-rest');
+    } else if (onlyGrid) {
+      // 丸ごとロックアップだった場合はそのまま戻す
+      section.insertBefore(onlyGrid, lockup);
+    }
+    lockup.remove();
+  });
+}
+
+window.addEventListener('beforeprint', lockupFirstRowForPrint);
+window.addEventListener('afterprint', unlockFirstRowAfterPrint);
+
+// スクロールトップ
+window.addEventListener('scroll', () => {
+  document.getElementById('scrollTop').classList.toggle('show', window.scrollY > 300);
+});
+
+// ESCでモーダル閉じる
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeModal(); closeConfirm(); closeBatchModal(); closePrintSettings(); closeCategoryReorder(); }
+});
+
+// 起動
+init();
+</script>
+<script>
+// Service Worker 登録（PWA としてインストール可能にする）
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      console.log('SW registered:', reg.scope);
+    }).catch(function (err) {
+      console.warn('SW registration failed:', err);
+    });
+  });
+}
+</script>
+</body>
+</html>

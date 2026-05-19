@@ -1,0 +1,14 @@
+# macOS
+.DS_Store
+
+# 編集前バックアップ（公開不要）
+*.bak
+
+# Claude Code 作業ファイル
+.claude/
+
+# 検証用画像（必要なら個別に許可）。先頭スペース付きファイル名にも対応するため広めのパターン
+*Image*.png
+
+# 開発メモ（任意。公開したくなければ）
+SESSION_HANDOFF.md
